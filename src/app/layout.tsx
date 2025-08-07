@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Instant Passport Photo Maker (India)",
   description:
-    "Create compliant Indian passport photo sheets in minutes. Pay securely via Razorpay and download high‑res prints.",
+    "Create compliant Indian passport photo sheets in minutes. Fully free to use.",
 };
 
 export default function RootLayout({

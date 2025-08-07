@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-type Stage = "idle" | "processing" | "preview" | "paying" | "paid";
+type Stage = "idle" | "processing" | "preview";
 
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
@@ -11,9 +11,9 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  const amountInPaise = 4999; // ₹49.99 launch price
+  const [didDownloadThisSheet, setDidDownloadThisSheet] = useState<boolean>(false);
 
-  const canDownload = useMemo(() => stage === "paid" && !!sheetUrl, [stage, sheetUrl]);
+  // Payment removed — app is fully free
 
   async function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
@@ -34,6 +34,7 @@ export default function Home() {
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       setSheetUrl(url);
+      setDidDownloadThisSheet(false);
       setStage("preview");
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Processing failed";
@@ -42,100 +43,22 @@ export default function Home() {
     }
   }
 
-  async function createOrder() {
-    setStage("paying");
-    setError(null);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountInPaise }),
-      });
-      if (!res.ok) throw new Error("Order creation failed");
-      const data = await res.json();
-      return data.orderId as string;
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Payment failed";
-      setError(message);
-      setStage("preview");
-      return null;
-    }
+  // Payment-related logic removed
+
+  function triggerDownloadCurrent() {
+    if (!sheetUrl) return;
+    const a = document.createElement("a");
+    a.href = sheetUrl;
+    a.download = "passport-photos.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
-  type RazorpayHandlerResponse = {
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
-  };
-
-  type RazorpayOptions = {
-    key: string;
-    amount: number;
-    currency: string;
-    name: string;
-    description: string;
-    order_id: string;
-    handler: (response: RazorpayHandlerResponse) => void;
-    modal?: { ondismiss?: () => void };
-    theme?: { color?: string };
-    prefill?: Record<string, string>;
-    notes?: Record<string, string>;
-  };
-
-  function loadRazorpay(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const existing = document.getElementById("razorpay-sdk");
-      if (existing) return resolve();
-      const script = document.createElement("script");
-      script.id = "razorpay-sdk";
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Failed to load Razorpay"));
-      document.body.appendChild(script);
-    });
-  }
-
-  async function pay() {
-    const createdOrderId = await createOrder();
-    if (!createdOrderId) return;
-    await loadRazorpay();
-
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
-    if (!keyId) {
-      setError("Missing Razorpay key. Set NEXT_PUBLIC_RAZORPAY_KEY_ID.");
-      setStage("preview");
-      return;
-    }
-
-    const options: RazorpayOptions = {
-      key: keyId,
-      amount: amountInPaise,
-      currency: "INR",
-      name: "Passport Photo Maker",
-      description: "High-res printable sheet",
-      order_id: createdOrderId,
-      handler: async function (response: RazorpayHandlerResponse) {
-        const verifyRes = await fetch("/api/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(response),
-        });
-        const verify = await verifyRes.json();
-        if (verify.valid) {
-          setStage("paid");
-        } else {
-          setError("Payment verification failed");
-          setStage("preview");
-        }
-      },
-      modal: { ondismiss: () => setStage("preview") },
-      theme: { color: "#0ea5e9" },
-      prefill: {},
-      notes: {},
-    };
-
-    const rzp = new window.Razorpay(options);
-    rzp.open();
+  function onDownloadClick() {
+    if (!sheetUrl) return;
+    triggerDownloadCurrent();
+    if (!didDownloadThisSheet) setDidDownloadThisSheet(true);
   }
 
   useEffect(() => {
@@ -149,7 +72,7 @@ export default function Home() {
       <div className="w-full max-w-2xl bg-white/70 dark:bg-black/20 rounded-xl border border-black/10 dark:border-white/10 p-6 space-y-6">
         <h1 className="text-2xl font-semibold">Instant Passport Photo Maker (India)</h1>
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          Upload a portrait with a plain background. We generate a 4x3 sheet of 51mm x 51mm compliant photos. Pay ₹49.99 to download the high‑resolution PNG suitable for printing.
+          Upload a portrait with a plain background. We generate a 4x3 sheet of 51mm x 51mm compliant photos. Download the high‑resolution PNG suitable for printing — free.
         </p>
 
         <div className="space-y-3">
@@ -170,20 +93,14 @@ export default function Home() {
             <img ref={imgRef} src={sheetUrl} alt="Preview" className="w-full rounded border" />
             <div className="flex items-center gap-3">
               <button
-                onClick={pay}
+                onClick={onDownloadClick}
                 disabled={stage !== "preview"}
                 className="px-4 py-2 bg-emerald-600 text-white rounded disabled:opacity-50"
               >
-                Pay ₹49.99 to Download
+                Download PNG
               </button>
-              {canDownload && (
-                <a
-                  href={sheetUrl}
-                  download="passport-photos.png"
-                  className="px-4 py-2 bg-gray-800 text-white rounded"
-                >
-                  Download PNG
-                </a>
+              {didDownloadThisSheet && (
+                <span className="text-xs text-gray-600">Downloaded</span>
               )}
             </div>
           </div>
