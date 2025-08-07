@@ -1,3 +1,50 @@
+## Instant Passport Photo Maker (India)
+
+Create compliant 51mm x 51mm Indian passport photo sheets and monetize on day 1 with Razorpay Checkout.
+
+### Setup
+
+1) Install dependencies
+
+```
+npm i
+```
+
+2) Create `.env.local` in the project root:
+
+```
+RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxx
+RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxx
+NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxx
+DOWNLOAD_TOKEN_SECRET=change-this-to-a-long-random-string
+```
+
+- Get test keys from your Razorpay Dashboard → Developers → API Keys
+- Use live keys for production
+
+3) Run the app
+
+```
+npm run dev
+```
+
+Open http://localhost:3000
+
+### How it works
+
+- Upload a portrait photo → server creates a 4x3 printable sheet via Sharp
+- Click Pay → creates a Razorpay order on server
+- Razorpay Checkout completes → server verifies signature → enables Download
+
+### Deployment
+
+- Recommended: Vercel
+- Add environment variables on your hosting provider (same as in `.env.local`)
+
+### Pricing
+
+- Default: ₹49.99 (configure in `src/app/page.tsx` → `amountInPaise`)
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
